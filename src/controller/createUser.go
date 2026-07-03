@@ -1,33 +1,44 @@
 package controller
 
 import (
-	"fmt"
-	"log"
+	"net/http"
 
+	"github.com/ehn7/golab.git/src/configuration/logger"
 	"github.com/ehn7/golab.git/src/configuration/validation"
+	"github.com/ehn7/golab.git/src/controller/model"
 	"github.com/ehn7/golab.git/src/controller/model/request"
-	"github.com/ehn7/golab.git/src/controller/model/response"
 	"github.com/gin-gonic/gin"
+	"go.uber.org/zap"
 )
 
 func CreateUser(c *gin.Context) {
-	log.Println("Init CreateUser controller")
+	logger.Info("CreateUser controller called",
+		zap.String("journey", "createUser"))
+
 	var userRequest request.UserRequest
 
 	if err := c.ShouldBindJSON(&userRequest); err != nil {
-		log.Printf("Error trying to marshal object, error=%s\n", err.Error())
+		logger.Error("Error trying to marshal object", err,
+			zap.String("journey", "createUser"))
+
 		errRest := validation.ValidateUserError(err)
 
 		c.JSON(errRest.Code, errRest)
 		return
 	}
 
-	fmt.Println(userRequest)
-	response := response.UserResponse{
-		ID:    "test",
-		Email: userRequest.Email,
-		Name:  userRequest.Name,
-		Age:   userRequest.Age,
+	domain := model.NewUserDomain(
+		userRequest.Email,
+		userRequest.Password,
+		userRequest.Name,
+		userRequest.Age,
+	)
+	if err := domain.CreateUser(); err != nil {
+		c.JSON(err.Code, err)
+		return
 	}
-	c.JSON(201, response)
+
+	logger.Info("User created successfully",
+		zap.String("journey", "createUser"))
+	c.String(http.StatusOK, "")
 }
